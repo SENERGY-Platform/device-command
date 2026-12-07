@@ -84,6 +84,31 @@ a client that sets the flag also repeats controls that timed out.
 - **Gateway and cloud are separate.** A key sent to the gateway does not protect
   a fallback to the cloud: if the gateway switched and the answer was lost, the
   cloud switches again.
+- **A device group is one command.** A batch element with `group_id` gets one
+  key, and its result is stored when every device of the group has answered or
+  timed out. Within one process that is enough: a repetition waits for the
+  running group and sends nothing. With a shared store it is not. If the
+  instance running the group dies halfway, no other instance knows which devices
+  already switched, and once the lease lapses a repetition sends to the whole
+  group again. Before scaling with a shared store, the devices of a group should
+  be claimed and stored one by one (`GroupCommand` in
+  `pkg/command/groupcommand.go` runs them in parallel already).
+
+## Rejected alternatives
+
+- **A key per batch element (`id` in each command).** Two elements of one batch
+  could carry the same id with different commands, and a repetition could send
+  a different command under an id already used. Both would need rules of their
+  own. A key per batch with internal keys per command derived from the command
+  itself has neither problem.
+- **Storing the answer of the whole batch.** A repetition with fewer or more
+  commands would then either be rejected or run everything again. Per-command
+  results let it run only the new ones.
+- **422 for a repeated key with a different body**, as the IETF draft for the
+  header proposes. With per-command keys a changed body is not a conflict: equal
+  commands get their result, new ones run.
+- **Cutting a window above the maximum down silently.** The client would get
+  less protection than it asked for without noticing; 400 tells it.
 
 ## Where to look
 

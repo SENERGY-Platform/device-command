@@ -40,27 +40,31 @@ type Dependencies struct {
 	// Replies receives what Transport reports back; see NewReplies.
 	Replies *Replies
 	Metrics *metrics.Metrics
+	// Idempotency keeps the results of batch commands sent with an idempotency key.
+	Idempotency IdempotencyStore
 }
 
 type Command struct {
-	config     configuration.Config
-	repo       *devicerepo.Client
-	marshaller marshaller.Marshaller
-	lastValues lastvalue.Reader
-	transport  transport.Sender
-	replies    *Replies
-	metrics    *metrics.Metrics
+	config      configuration.Config
+	repo        *devicerepo.Client
+	marshaller  marshaller.Marshaller
+	lastValues  lastvalue.Reader
+	transport   transport.Sender
+	replies     *Replies
+	metrics     *metrics.Metrics
+	idempotency IdempotencyStore
 }
 
 func New(config configuration.Config, deps Dependencies) *Command {
 	return &Command{
-		config:     config,
-		repo:       deps.DeviceRepo,
-		marshaller: deps.Marshaller,
-		lastValues: deps.LastValues,
-		transport:  deps.Transport,
-		replies:    deps.Replies,
-		metrics:    deps.Metrics,
+		config:      config,
+		repo:        deps.DeviceRepo,
+		marshaller:  deps.Marshaller,
+		lastValues:  deps.LastValues,
+		transport:   deps.Transport,
+		replies:     deps.Replies,
+		metrics:     deps.Metrics,
+		idempotency: deps.Idempotency,
 	}
 }
 

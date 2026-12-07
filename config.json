@@ -36,6 +36,9 @@
     "mgw_mqtt_client_id": "device-command",
 
     "default_timeout":"30s",
+    "idempotency_window_default": "1h",
+    "idempotency_window_max": "1h",
+    "idempotency_store_errors_default": true,
 
     "kafka_consumer_group":"device-command",
 

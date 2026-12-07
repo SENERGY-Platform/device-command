@@ -1550,10 +1550,41 @@ func testCommand(scalingSuffix string, cloudTimescale bool) func(t *testing.T) {
 				t.Error(calls)
 			}
 		})
+
+		t.Run("batch with an idempotency key does not run a repeated command again", func(t *testing.T) {
+			read := command.CommandMessage{
+				FunctionId: "urn:infai:ses:measuring-function:f2769eb9-b6ad-4f7e-bd28-e4ea043d2f8b",
+				DeviceId:   "urn:infai:ses:device:a486084b-3323-4cbc-9f6b-d797373ae866",
+				ServiceId:  "urn:infai:ses:service:6d6067a3-ed4e-45ec-a7eb-b1695340d2f1",
+			}
+			control := command.CommandMessage{
+				FunctionId: "urn:infai:ses:controlling-function:99240d90-02dd-4d4f-a47c-069cfe77629c",
+				Input:      21,
+				DeviceId:   "urn:infai:ses:device:a486084b-3323-4cbc-9f6b-d797373ae866",
+				ServiceId:  "urn:infai:ses:service:4932d451-3300-4a22-a508-ec740e5789b3",
+			}
+			key := map[string]string{"Idempotency-Key": "integration-" + scalingSuffix}
+			before := getServiceCallCount(read.ServiceId)
+			sendCommandBatchWithHeader(config, key, command.BatchRequest{read}, 200, `[{"status_code":200,"message":[13]}]`)(t)
+			sendCommandBatchWithHeader(config, key, command.BatchRequest{read}, 200, `[{"status_code":200,"message":[13]}]`)(t)
+			//a repetition may carry further commands; only these run
+			sendCommandBatchWithHeader(config, key, command.BatchRequest{control, read}, 200, `[{"status_code":200,"message":[null]},{"status_code":200,"message":[13]}]`)(t)
+			if calls := getServiceCallCount(read.ServiceId) - before; calls != 1 {
+				t.Error("with the same key", calls)
+			}
+			sendCommandBatchWithHeader(config, map[string]string{"Idempotency-Key": "another-" + scalingSuffix}, command.BatchRequest{read}, 200, `[{"status_code":200,"message":[13]}]`)(t)
+			if calls := getServiceCallCount(read.ServiceId) - before; calls != 2 {
+				t.Error("with another key", calls)
+			}
+		})
 	}
 }
 
 func sendCommandBatch(config configuration.Config, commandMessage command.BatchRequest, expectedCode int, expectedContent string) func(t *testing.T) {
+	return sendCommandBatchWithHeader(config, nil, commandMessage, expectedCode, expectedContent)
+}
+
+func sendCommandBatchWithHeader(config configuration.Config, header map[string]string, commandMessage command.BatchRequest, expectedCode int, expectedContent string) func(t *testing.T) {
 	return func(t *testing.T) {
 		buff := &bytes.Buffer{}
 		err := json.NewEncoder(buff).Encode(commandMessage)
@@ -1567,6 +1598,9 @@ func sendCommandBatch(config configuration.Config, commandMessage command.BatchR
 			return
 		}
 		req.Header.Set("Authorization", testToken)
+		for name, value := range header {
+			req.Header.Set(name, value)
+		}
 		resp, err := http.DefaultClient.Do(req)
 		if err != nil {
 			t.Error(err)

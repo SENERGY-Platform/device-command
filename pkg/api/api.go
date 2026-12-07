@@ -34,7 +34,7 @@ import (
 
 type Command interface {
 	Command(ctx context.Context, token auth.Token, cmd command.CommandMessage, timeout string, preferEventValue bool) (code int, resp interface{})
-	Batch(ctx context.Context, token auth.Token, batch command.BatchRequest, timeout string, preferEventValue bool) []command.BatchResultElement
+	Batch(ctx context.Context, token auth.Token, batch command.BatchRequest, timeout string, preferEventValue bool, idempotency command.Idempotency) []command.BatchResultElement
 }
 
 func Start(ctx context.Context, config configuration.Config, cmd Command, metrics *metrics.Metrics) error {

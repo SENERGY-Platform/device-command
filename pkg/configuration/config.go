@@ -51,6 +51,15 @@ type Config struct {
 	DefaultTimeout         string        `json:"default_timeout"`
 	DefaultTimeoutDuration time.Duration `json:"-"`
 
+	//how long the results of a batch sent with an Idempotency-Key header are kept: the default if the
+	//request names no idempotency_window, and the largest window a request may name
+	IdempotencyWindowDefault         string        `json:"idempotency_window_default"`
+	IdempotencyWindowDefaultDuration time.Duration `json:"-"`
+	IdempotencyWindowMax             string        `json:"idempotency_window_max"`
+	IdempotencyWindowMaxDuration     time.Duration `json:"-"`
+	//whether a result with a status other than 200 is kept, if the request names no idempotency_store_errors
+	IdempotencyStoreErrorsDefault bool `json:"idempotency_store_errors_default"`
+
 	KafkaConsumerGroup string `json:"kafka_consumer_group"`
 	ResponseTopic      string `json:"response_topic"`
 
@@ -111,7 +120,39 @@ func Load(location string) (config Config, err error) {
 	}
 	handleEnvironmentVars(&config)
 	config.DefaultTimeoutDuration, err = time.ParseDuration(config.DefaultTimeout)
+	if err != nil {
+		return config, err
+	}
+	err = config.parseIdempotencyWindows()
 	return config, err
+}
+
+// defaultIdempotencyWindow applies to idempotency_window_default and idempotency_window_max if the
+// configuration leaves them empty, as a config.json from before these fields does.
+const defaultIdempotencyWindow = time.Hour
+
+func (this *Config) parseIdempotencyWindows() (err error) {
+	this.IdempotencyWindowDefaultDuration = defaultIdempotencyWindow
+	if this.IdempotencyWindowDefault != "" {
+		this.IdempotencyWindowDefaultDuration, err = time.ParseDuration(this.IdempotencyWindowDefault)
+		if err != nil {
+			return fmt.Errorf("invalid idempotency_window_default: %w", err)
+		}
+	}
+	this.IdempotencyWindowMaxDuration = defaultIdempotencyWindow
+	if this.IdempotencyWindowMax != "" {
+		this.IdempotencyWindowMaxDuration, err = time.ParseDuration(this.IdempotencyWindowMax)
+		if err != nil {
+			return fmt.Errorf("invalid idempotency_window_max: %w", err)
+		}
+	}
+	if this.IdempotencyWindowDefaultDuration <= 0 {
+		return fmt.Errorf("idempotency_window_default has to be positive")
+	}
+	if this.IdempotencyWindowDefaultDuration > this.IdempotencyWindowMaxDuration {
+		return fmt.Errorf("idempotency_window_default %v exceeds idempotency_window_max %v", this.IdempotencyWindowDefaultDuration, this.IdempotencyWindowMaxDuration)
+	}
+	return nil
 }
 
 // WithScalingSuffix appends topic_suffix_for_scaling to the reply topics, so that every instance

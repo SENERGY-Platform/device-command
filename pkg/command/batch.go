@@ -22,11 +22,18 @@ import (
 	"hash/maphash"
 	"net/http"
 	"sync"
+	"time"
 
 	"github.com/SENERGY-Platform/device-command/pkg/auth"
 )
 
-func (this *Command) Batch(ctx context.Context, token auth.Token, batch BatchRequest, timeout string, preferEventValue bool) []BatchResultElement {
+// idempotencyLeaseReserve is added to the timeout of a batch for the lease of an idempotency
+// claim. It covers loading the device and marshalling, which run before the timeout starts.
+const idempotencyLeaseReserve = time.Minute
+
+// Batch runs the commands concurrently, each distinct command once. With an idempotency key, a
+// command whose key another request already ran or runs is answered with that result instead.
+func (this *Command) Batch(ctx context.Context, token auth.Token, batch BatchRequest, timeout string, preferEventValue bool, idempotency Idempotency) []BatchResultElement {
 	if len(batch) == 0 {
 		return []BatchResultElement{}
 	}
@@ -51,27 +58,35 @@ func (this *Command) Batch(ctx context.Context, token auth.Token, batch BatchReq
 			wg.Add(1)
 			go func(resultIndexes []int, cmd CommandMessage) {
 				defer wg.Done()
-				var code int
-				var temp interface{}
-				var valueTime string
-				if cmd.DeviceId != "" && cmd.ServiceId != "" {
-					code, temp, valueTime = this.deviceCommandWithTime(ctx, token, cmd.DeviceId, cmd.ServiceId, cmd.FunctionId, cmd.AspectIds, cmd.Input, timeout, preferEventValue, cmd.CharacteristicId)
-				} else if cmd.GroupId != "" {
-					code, temp = this.GroupCommand(ctx, token, cmd.GroupId, cmd.FunctionId, cmd.AspectIds, cmd.DeviceClassId, cmd.Input, timeout, preferEventValue, cmd.CharacteristicId)
-				}
-				if code != http.StatusOK {
-					this.config.GetLogger().Warn("error batch response element", "user", token.GetUserId(), "code", code, "response", fmt.Sprintf("%#v", temp))
-				}
-				mux.Lock()
-				defer mux.Unlock()
-				for _, index := range resultIndexes {
-					result[index] = BatchResultElement{
+				run := func(ctx context.Context) BatchResultElement {
+					var code int
+					var temp interface{}
+					var valueTime string
+					if cmd.DeviceId != "" && cmd.ServiceId != "" {
+						code, temp, valueTime = this.deviceCommandWithTime(ctx, token, cmd.DeviceId, cmd.ServiceId, cmd.FunctionId, cmd.AspectIds, cmd.Input, timeout, preferEventValue, cmd.CharacteristicId)
+					} else if cmd.GroupId != "" {
+						code, temp = this.GroupCommand(ctx, token, cmd.GroupId, cmd.FunctionId, cmd.AspectIds, cmd.DeviceClassId, cmd.Input, timeout, preferEventValue, cmd.CharacteristicId)
+					}
+					return BatchResultElement{
 						StatusCode: code,
 						Message:    temp,
 						Time:       valueTime,
 					}
 				}
-				return
+				var element BatchResultElement
+				if idempotency.Key == "" {
+					element = run(ctx)
+				} else {
+					element = this.runIdempotent(ctx, token.GetUserId(), idempotency, cmd, this.timeoutDuration(timeout)+idempotencyLeaseReserve, run)
+				}
+				if element.StatusCode != http.StatusOK {
+					this.config.GetLogger().Warn("error batch response element", "user", token.GetUserId(), "code", element.StatusCode, "response", fmt.Sprintf("%#v", element.Message))
+				}
+				mux.Lock()
+				defer mux.Unlock()
+				for _, index := range resultIndexes {
+					result[index] = element
+				}
 			}(resultIndexesOuter, cmd)
 		}
 	}

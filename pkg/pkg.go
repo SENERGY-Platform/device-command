@@ -19,6 +19,7 @@ package pkg
 import (
 	"context"
 	"github.com/SENERGY-Platform/device-command/pkg/tracing"
+	"time"
 
 	"github.com/SENERGY-Platform/device-command/pkg/api"
 	"github.com/SENERGY-Platform/device-command/pkg/command"
@@ -57,12 +58,13 @@ func Start(ctx context.Context, config configuration.Config) error {
 	}
 	metrics := metrics.New()
 	cmd := command.New(config, command.Dependencies{
-		DeviceRepo: repo,
-		Marshaller: m,
-		LastValues: lastValues,
-		Transport:  sender,
-		Replies:    replies,
-		Metrics:    metrics,
+		DeviceRepo:  repo,
+		Marshaller:  m,
+		LastValues:  lastValues,
+		Transport:   sender,
+		Replies:     replies,
+		Metrics:     metrics,
+		Idempotency: command.NewMemoryIdempotencyStore(ctx, time.Minute),
 	})
 	return api.Start(ctx, config, cmd, metrics)
 }

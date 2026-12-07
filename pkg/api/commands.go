@@ -18,9 +18,11 @@ package api
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/SENERGY-Platform/device-command/pkg/auth"
 	"github.com/SENERGY-Platform/device-command/pkg/command"
@@ -60,8 +62,13 @@ func batchHandler(config configuration.Config, cmd Command, metrics *metrics.Met
 		if !ok {
 			return
 		}
+		idempotency, err := readIdempotency(config, request)
+		if err != nil {
+			respondError(config, writer, request, token, http.StatusBadRequest, err.Error())
+			return
+		}
 		batch := command.BatchRequest{}
-		err := json.NewDecoder(request.Body).Decode(&batch)
+		err = json.NewDecoder(request.Body).Decode(&batch)
 		if err != nil {
 			respondError(config, writer, request, token, http.StatusBadRequest, err.Error())
 			return
@@ -71,10 +78,64 @@ func batchHandler(config configuration.Config, cmd Command, metrics *metrics.Met
 			respondError(config, writer, request, token, http.StatusBadRequest, err.Error())
 			return
 		}
-		result := cmd.Batch(request.Context(), token, batch, request.URL.Query().Get("timeout"), preferEventValue)
+		result := cmd.Batch(request.Context(), token, batch, request.URL.Query().Get("timeout"), preferEventValue, idempotency)
 		writer.Header().Set("Content-Type", "application/json; charset=utf-8")
 		json.NewEncoder(writer).Encode(result)
 	})
+}
+
+// IdempotencyKeyHeader names the key of a batch, which may also be sent as the query parameter
+// IdempotencyKeyQuery. A repeated batch with the same key does not run a command again that the
+// first one ran or runs; it gets that result instead. See docs/idempotency-key.md.
+const IdempotencyKeyHeader = "Idempotency-Key"
+const IdempotencyKeyQuery = "idempotency_key"
+
+const maxIdempotencyKeyLength = 255
+
+// readIdempotency reads the idempotency key from the header or the query, and the query parameters
+// idempotency_window and idempotency_store_errors. Without a key the parameters are not read and
+// the batch runs as without the feature.
+func readIdempotency(config configuration.Config, request *http.Request) (result command.Idempotency, err error) {
+	query := request.URL.Query()
+	result.Key = request.Header.Get(IdempotencyKeyHeader)
+	if fromQuery := query.Get(IdempotencyKeyQuery); fromQuery != "" {
+		if result.Key != "" && result.Key != fromQuery {
+			return result, fmt.Errorf("%v header and %v query parameter differ", IdempotencyKeyHeader, IdempotencyKeyQuery)
+		}
+		result.Key = fromQuery
+	}
+	if result.Key == "" {
+		return command.Idempotency{}, nil
+	}
+	if len(result.Key) > maxIdempotencyKeyLength {
+		return result, fmt.Errorf("%v exceeds %v characters", IdempotencyKeyHeader, maxIdempotencyKeyLength)
+	}
+	for _, c := range []byte(result.Key) {
+		if c < 0x20 || c > 0x7e {
+			return result, fmt.Errorf("%v may contain printable ascii characters only", IdempotencyKeyHeader)
+		}
+	}
+	result.Window = config.IdempotencyWindowDefaultDuration
+	if value := query.Get("idempotency_window"); value != "" {
+		result.Window, err = time.ParseDuration(value)
+		if err != nil {
+			return result, fmt.Errorf("invalid idempotency_window: %w", err)
+		}
+		if result.Window <= 0 {
+			return result, errors.New("idempotency_window has to be positive")
+		}
+		if result.Window > config.IdempotencyWindowMaxDuration {
+			return result, fmt.Errorf("idempotency_window exceeds the maximum of %v", config.IdempotencyWindowMaxDuration)
+		}
+	}
+	result.StoreErrors = config.IdempotencyStoreErrorsDefault
+	if value := query.Get("idempotency_store_errors"); value != "" {
+		result.StoreErrors, err = strconv.ParseBool(value)
+		if err != nil {
+			return result, fmt.Errorf("invalid idempotency_store_errors: %w", err)
+		}
+	}
+	return result, nil
 }
 
 // readRequest reads what both endpoints take besides the body: the token and the

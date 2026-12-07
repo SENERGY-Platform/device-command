@@ -57,13 +57,7 @@ func (this *Command) deviceCommand(ctx context.Context, token auth.Token, device
 		attribute.StringSlice("aspect_ids", aspectIds))
 	defer func() { tracing.EndWithStatus(span, code, resp) }()
 
-	timeoutDuration := this.config.DefaultTimeoutDuration
-	if timeout != "" {
-		parsed, err := time.ParseDuration(timeout)
-		if err == nil {
-			timeoutDuration = parsed
-		}
-	}
+	timeoutDuration := this.timeoutDuration(timeout)
 
 	device, err := this.repo.GetDevice(ctx, token.Jwt(), deviceId)
 	if err != nil {
@@ -189,6 +183,18 @@ func (this *Command) deviceCommand(ctx context.Context, token auth.Token, device
 	case <-time.After(timeoutDuration):
 		return http.StatusRequestTimeout, "timeout", ""
 	}
+}
+
+// timeoutDuration reads the timeout query parameter; an empty or invalid value selects
+// default_timeout.
+func (this *Command) timeoutDuration(timeout string) time.Duration {
+	if timeout != "" {
+		parsed, err := time.ParseDuration(timeout)
+		if err == nil {
+			return parsed
+		}
+	}
+	return this.config.DefaultTimeoutDuration
 }
 
 func isControllingFunction(function model.Function) bool {

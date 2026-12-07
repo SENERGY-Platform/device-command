@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package command
+package model
 
 import (
 	marshallermodel "github.com/SENERGY-Platform/marshaller/lib/marshaller/model"
@@ -22,7 +22,7 @@ import (
 
 //The single aspect of a command is deprecated in favor of an aspect list, following
 //ContentVariable.AspectIds of the device-repository. It stays an alias for a list with one
-//element: it is folded into the list where a command enters this package, so that a request
+//element: it is folded into the list where a command enters pkg/command, so that a request
 //that predates the lists is still handled and everything behind that boundary reads the
 //list only.
 
@@ -34,7 +34,7 @@ func (this CommandMessage) GetAspectIds() []string {
 }
 
 // SetAspectIds folds the deprecated AspectId into AspectIds and clears it, so that
-// everything behind Command() and Batch() evaluates AspectIds only. Clearing matters for
+// everything behind command.Command() and command.Batch() evaluates AspectIds only. Clearing matters for
 // Batch: two elements naming the same aspect, one in the deprecated field and one in the
 // list, are the same command and have to reach the same Hash().
 func (this *CommandMessage) SetAspectIds() {

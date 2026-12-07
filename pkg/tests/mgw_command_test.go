@@ -17,19 +17,17 @@
 package tests
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
-	"regexp"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/SENERGY-Platform/device-command/pkg"
+	devicecommand "github.com/SENERGY-Platform/device-command/pkg/client"
 	"github.com/SENERGY-Platform/device-command/pkg/command"
 	"github.com/SENERGY-Platform/device-command/pkg/configuration"
 	"github.com/SENERGY-Platform/device-command/pkg/tracing"
@@ -1583,42 +1581,19 @@ func TestCharacteristicError(t *testing.T) {
 
 }
 
-var batchTime = regexp.MustCompile(`,"time":"[^"]*"`)
-
 // sendCommandBatchIgnoringTime compares like sendCommandBatch, but without the time of values read
 // from mgw-last-value, which is the receipt time of the real container.
+// sendCommandBatchIgnoringTime compares the results without the time of a value read from the
+// last values, which is the time the test stored it.
 func sendCommandBatchIgnoringTime(config configuration.Config, commandMessage command.BatchRequest, expectedCode int, expectedContent string) func(t *testing.T) {
 	return func(t *testing.T) {
-		buff := &bytes.Buffer{}
-		err := json.NewEncoder(buff).Encode(commandMessage)
-		if err != nil {
-			t.Error(err)
+		result, ok := runCommandBatch(t, config, devicecommand.BatchOptions{}, commandMessage, expectedCode)
+		if !ok {
 			return
 		}
-		req, err := http.NewRequest("POST", "http://localhost:"+config.ServerPort+"/commands/batch?timeout=15s", buff)
-		if err != nil {
-			t.Error(err)
-			return
+		for i := range result {
+			result[i].Time = ""
 		}
-		req.Header.Set("Authorization", testToken)
-		resp, err := http.DefaultClient.Do(req)
-		if err != nil {
-			t.Error(err)
-			return
-		}
-		defer resp.Body.Close()
-		actualContent, err := io.ReadAll(resp.Body)
-		if err != nil {
-			t.Error(err)
-			return
-		}
-		if resp.StatusCode != expectedCode {
-			t.Error(resp.StatusCode, string(actualContent))
-			return
-		}
-		actual := batchTime.ReplaceAllString(strings.TrimSpace(string(actualContent)), "")
-		if actual != expectedContent {
-			t.Error("\n" + expectedContent + "\n" + actual)
-		}
+		assertJson(t, expectedContent, result)
 	}
 }

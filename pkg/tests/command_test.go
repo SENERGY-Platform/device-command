@@ -17,14 +17,13 @@
 package tests
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
 	"log"
 	"net"
 	"net/http"
+	"reflect"
 	"strconv"
 	"strings"
 	"sync"
@@ -32,6 +31,7 @@ import (
 	"time"
 
 	"github.com/SENERGY-Platform/device-command/pkg"
+	devicecommand "github.com/SENERGY-Platform/device-command/pkg/client"
 	"github.com/SENERGY-Platform/device-command/pkg/command"
 	"github.com/SENERGY-Platform/device-command/pkg/configuration"
 	"github.com/SENERGY-Platform/device-command/pkg/messages"
@@ -1563,16 +1563,16 @@ func testCommand(scalingSuffix string, cloudTimescale bool) func(t *testing.T) {
 				DeviceId:   "urn:infai:ses:device:a486084b-3323-4cbc-9f6b-d797373ae866",
 				ServiceId:  "urn:infai:ses:service:4932d451-3300-4a22-a508-ec740e5789b3",
 			}
-			key := map[string]string{"Idempotency-Key": "integration-" + scalingSuffix}
+			key := devicecommand.BatchOptions{IdempotencyKey: "integration-" + scalingSuffix}
 			before := getServiceCallCount(read.ServiceId)
-			sendCommandBatchWithHeader(config, key, command.BatchRequest{read}, 200, `[{"status_code":200,"message":[13]}]`)(t)
-			sendCommandBatchWithHeader(config, key, command.BatchRequest{read}, 200, `[{"status_code":200,"message":[13]}]`)(t)
+			sendCommandBatchWithOptions(config, key, command.BatchRequest{read}, 200, `[{"status_code":200,"message":[13]}]`)(t)
+			sendCommandBatchWithOptions(config, key, command.BatchRequest{read}, 200, `[{"status_code":200,"message":[13]}]`)(t)
 			//a repetition may carry further commands; only these run
-			sendCommandBatchWithHeader(config, key, command.BatchRequest{control, read}, 200, `[{"status_code":200,"message":[null]},{"status_code":200,"message":[13]}]`)(t)
+			sendCommandBatchWithOptions(config, key, command.BatchRequest{control, read}, 200, `[{"status_code":200,"message":[null]},{"status_code":200,"message":[13]}]`)(t)
 			if calls := getServiceCallCount(read.ServiceId) - before; calls != 1 {
 				t.Error("with the same key", calls)
 			}
-			sendCommandBatchWithHeader(config, map[string]string{"Idempotency-Key": "another-" + scalingSuffix}, command.BatchRequest{read}, 200, `[{"status_code":200,"message":[13]}]`)(t)
+			sendCommandBatchWithOptions(config, devicecommand.BatchOptions{IdempotencyKey: "another-" + scalingSuffix}, command.BatchRequest{read}, 200, `[{"status_code":200,"message":[13]}]`)(t)
 			if calls := getServiceCallCount(read.ServiceId) - before; calls != 2 {
 				t.Error("with another key", calls)
 			}
@@ -1580,80 +1580,78 @@ func testCommand(scalingSuffix string, cloudTimescale bool) func(t *testing.T) {
 	}
 }
 
-func sendCommandBatch(config configuration.Config, commandMessage command.BatchRequest, expectedCode int, expectedContent string) func(t *testing.T) {
-	return sendCommandBatchWithHeader(config, nil, commandMessage, expectedCode, expectedContent)
+// testClient is how the tests call the service: through the client another service would use.
+func testClient(config configuration.Config) *devicecommand.Client {
+	return devicecommand.New("http://localhost:" + config.ServerPort)
 }
 
-func sendCommandBatchWithHeader(config configuration.Config, header map[string]string, commandMessage command.BatchRequest, expectedCode int, expectedContent string) func(t *testing.T) {
+const testCommandTimeout = 15 * time.Second
+
+func sendCommandBatch(config configuration.Config, commandMessage command.BatchRequest, expectedCode int, expectedContent string) func(t *testing.T) {
+	return sendCommandBatchWithOptions(config, devicecommand.BatchOptions{}, commandMessage, expectedCode, expectedContent)
+}
+
+func sendCommandBatchWithOptions(config configuration.Config, options devicecommand.BatchOptions, commandMessage command.BatchRequest, expectedCode int, expectedContent string) func(t *testing.T) {
 	return func(t *testing.T) {
-		buff := &bytes.Buffer{}
-		err := json.NewEncoder(buff).Encode(commandMessage)
-		if err != nil {
-			t.Error(err)
-			return
-		}
-		req, err := http.NewRequest("POST", "http://localhost:"+config.ServerPort+"/commands/batch?timeout=15s", buff)
-		if err != nil {
-			t.Error(err)
-			return
-		}
-		req.Header.Set("Authorization", testToken)
-		for name, value := range header {
-			req.Header.Set(name, value)
-		}
-		resp, err := http.DefaultClient.Do(req)
-		if err != nil {
-			t.Error(err)
-			return
-		}
-		defer resp.Body.Close()
-		actualContent, err := io.ReadAll(resp.Body)
-		if err != nil {
-			t.Error(err)
-			return
-		}
-		if resp.StatusCode != expectedCode {
-			t.Error(resp.StatusCode, string(actualContent))
-			return
-		}
-		if strings.TrimSpace(string(actualContent)) != expectedContent {
-			t.Error("\n" + expectedContent + "\n" + string(actualContent))
+		result, ok := runCommandBatch(t, config, options, commandMessage, expectedCode)
+		if ok {
+			assertJson(t, expectedContent, result)
 		}
 	}
 }
 
+func runCommandBatch(t *testing.T, config configuration.Config, options devicecommand.BatchOptions, commandMessage command.BatchRequest, expectedCode int) (result []command.BatchResultElement, ok bool) {
+	t.Helper()
+	options.Timeout = testCommandTimeout
+	result, err, code := testClient(config).Batch(context.Background(), testToken, commandMessage, options)
+	if code != expectedCode {
+		t.Errorf("\nactual-status-code=%v\nexpected-status-code=%v\nerr=%v", code, expectedCode, err)
+		return nil, false
+	}
+	if err != nil {
+		t.Error(err)
+		return nil, false
+	}
+	return result, true
+}
+
 func sendCommand(config configuration.Config, commandMessage command.CommandMessage, expectedCode int, expectedContent string) func(t *testing.T) {
 	return func(t *testing.T) {
-		buff := &bytes.Buffer{}
-		err := json.NewEncoder(buff).Encode(commandMessage)
-		if err != nil {
+		result, err, code := testClient(config).Command(context.Background(), testToken, commandMessage, devicecommand.Options{Timeout: testCommandTimeout})
+		if code != expectedCode {
+			t.Errorf("\nactual-status-code=%v\nexpected-status-code=%v\nerr=%v", code, expectedCode, err)
+			return
+		}
+		//for any other status the client reports an error and still returns the answer
+		if code == http.StatusOK && err != nil {
 			t.Error(err)
 			return
 		}
-		req, err := http.NewRequest("POST", "http://localhost:"+config.ServerPort+"/commands?timeout=15s", buff)
-		if err != nil {
-			t.Error(err)
-			return
-		}
-		req.Header.Set("Authorization", testToken)
-		resp, err := http.DefaultClient.Do(req)
-		if err != nil {
-			t.Error(err)
-			return
-		}
-		defer resp.Body.Close()
-		actualContent, err := io.ReadAll(resp.Body)
-		if err != nil {
-			t.Error(err)
-			return
-		}
-		if resp.StatusCode != expectedCode {
-			t.Errorf("\nactual-status-code=%v\nepected-status-code=%#v\nactual-content=%#v", resp.StatusCode, expectedCode, string(actualContent))
-			return
-		}
-		if strings.TrimSpace(string(actualContent)) != expectedContent {
-			t.Error("\n" + expectedContent + "\n" + string(actualContent))
-		}
+		assertJson(t, expectedContent, result)
+	}
+}
+
+// assertJson compares the decoded answer with the expected json, ignoring the order of keys.
+func assertJson(t *testing.T, expected string, actual interface{}) {
+	t.Helper()
+	var expectedValue, actualValue interface{}
+	err := json.Unmarshal([]byte(expected), &expectedValue)
+	if err != nil {
+		t.Error("invalid expectation", expected, err)
+		return
+	}
+	actualJson, err := json.Marshal(actual)
+	if err != nil {
+		t.Error(err)
+		return
+	}
+	err = json.Unmarshal(actualJson, &actualValue)
+	if err != nil {
+		t.Error(err)
+		return
+	}
+	if !reflect.DeepEqual(expectedValue, actualValue) {
+		t.Error("\n" + expected + "\n" + string(actualJson))
 	}
 }
 

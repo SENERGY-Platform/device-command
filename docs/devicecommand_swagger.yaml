@@ -1,0 +1,201 @@
+basePath: /
+definitions:
+  model.BatchResultElement:
+    properties:
+      message:
+        description: |-
+          Message is the answer: for 200 a list of output values, one for a device command and one
+          per device for a group command (null for a control without output); otherwise the error.
+      status_code:
+        description: |-
+          StatusCode is the status of this command: 200, 408 for a device that did not answer within
+          the timeout, 500 for an error.
+        type: integer
+      time:
+        description: |-
+          Time is when a value read from the last values was stored (RFC3339, UTC); absent for an
+          answer of the device and for group commands.
+        type: string
+    type: object
+  model.CommandMessage:
+    properties:
+      aspect_id:
+        description: AspectId is deprecated, use AspectIds; it is read as a list with
+          one element.
+        type: string
+      aspect_ids:
+        description: |-
+          AspectIds restricts the command to the parts of the device these aspects describe.
+          Several aspects have to be served all at once. Optional.
+        items:
+          type: string
+        type: array
+      characteristic_id:
+        description: |-
+          CharacteristicId is the characteristic of Input or of the answer; default is the base
+          characteristic of the concept of the function.
+        type: string
+      device_class_id:
+        description: DeviceClassId restricts a group command to the devices of this
+          class. Optional.
+        type: string
+      device_id:
+        description: DeviceId names the device of a device command, together with
+          ServiceId.
+        type: string
+      function_id:
+        description: |-
+          FunctionId is the function to run: a controlling function sets a value, a measuring
+          function reads one. Mandatory.
+        type: string
+      group_id:
+        description: |-
+          GroupId names the target of a group command: every device of the group with a service
+          that offers FunctionId with the aspects.
+        type: string
+      input:
+        description: |-
+          Input is the value of a controlling function, in the characteristic CharacteristicId;
+          empty for a measuring function.
+      service_id:
+        description: ServiceId names the service of the device that runs the function.
+        type: string
+    type: object
+info:
+  contact: {}
+  description: 'Runs a command for a device or a device group and waits for its answer:
+    a controlling function sets a value, a measuring function reads one. A measuring
+    function of an event service is answered from the last value instead of asking
+    the device.'
+  license:
+    name: Apache 2.0
+    url: http://www.apache.org/licenses/LICENSE-2.0.html
+  title: Device-Command API
+  version: "0.1"
+paths:
+  /commands:
+    post:
+      consumes:
+      - application/json
+      description: Runs a command for a device or a device group and answers when
+        the device answered or the timeout ended. A device command answers with a
+        list holding the output value; a group command with a list holding one value
+        per device that offers the function. A control without output answers with
+        null in the list.
+      parameters:
+      - description: how long to wait for the device, as Go duration (e.g. 10s); default
+          is default_timeout of the service
+        in: query
+        name: timeout
+        type: string
+      - description: answer a measuring function of a service that is both event and
+          request from the last value instead of asking the device
+        in: query
+        name: prefer_event_value
+        type: boolean
+      - description: the command
+        in: body
+        name: message
+        required: true
+        schema:
+          $ref: '#/definitions/model.CommandMessage'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: the output values
+          schema:
+            items:
+              type: object
+            type: array
+        "400":
+          description: invalid body, token or query parameter (text/plain)
+          schema:
+            type: string
+        "408":
+          description: the device did not answer within the timeout
+          schema:
+            type: string
+        "500":
+          description: the command failed; a string, or the error output of the connector
+          schema:
+            type: object
+      security:
+      - Bearer: []
+      summary: run a command
+      tags:
+      - commands
+  /commands/batch:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Runs the commands concurrently and answers when all of them are done, with one result per command at the same position. Equal commands run once. The response is 200 as long as the request is valid; each command has its own status.
+
+        With an idempotency key a repeated batch does not run a command again that a previous request with the same key ran or still runs; it gets the stored result, or waits for it. The key belongs to each command, so a repetition may contain fewer or more commands than the first request. Without a key every command runs. See docs/idempotency-key.md in the repository.
+      parameters:
+      - description: how long to wait for each device, as Go duration (e.g. 10s);
+          default is default_timeout of the service
+        in: query
+        name: timeout
+        type: string
+      - description: answer a measuring function of a service that is both event and
+          request from the last value instead of asking the device
+        in: query
+        name: prefer_event_value
+        type: boolean
+      - description: key of the batch, 1 to 255 printable ascii characters
+        in: header
+        name: Idempotency-Key
+        type: string
+      - description: the same as the Idempotency-Key header, for clients that cannot
+          set a header; has to equal the header if both are sent
+        in: query
+        name: idempotency_key
+        type: string
+      - description: how long the result of a command is kept after it finished, as
+          Go duration; default and maximum are configured (1h each by default). Only
+          read with a key
+        in: query
+        name: idempotency_window
+        type: string
+      - description: false keeps only results with status 200, so that a repetition
+          runs a failed command again, including one that timed out and may have reached
+          the device; default is configured (true by default). Only read with a key
+        in: query
+        name: idempotency_store_errors
+        type: boolean
+      - description: the commands
+        in: body
+        name: batch
+        required: true
+        schema:
+          items:
+            $ref: '#/definitions/model.CommandMessage'
+          type: array
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: one result per command
+          schema:
+            items:
+              $ref: '#/definitions/model.BatchResultElement'
+            type: array
+        "400":
+          description: invalid body, token, key or query parameter (text/plain)
+          schema:
+            type: string
+      security:
+      - Bearer: []
+      summary: run several commands
+      tags:
+      - commands
+securityDefinitions:
+  Bearer:
+    description: Type "Bearer" followed by a space and JWT token. On a gateway the
+      service sets the token itself.
+    in: header
+    name: Authorization
+    type: apiKey
+swagger: "2.0"

@@ -28,15 +28,32 @@ import (
 	"github.com/SENERGY-Platform/device-command/pkg/command"
 	"github.com/SENERGY-Platform/device-command/pkg/configuration"
 	"github.com/SENERGY-Platform/device-command/pkg/metrics"
+	"github.com/SENERGY-Platform/device-command/pkg/model"
 )
 
+// commandHandler runs one command.
+//
+// @Summary      run a command
+// @Description  Runs a command for a device or a device group and answers when the device answered or the timeout ended. A device command answers with a list holding the output value; a group command with a list holding one value per device that offers the function. A control without output answers with null in the list.
+// @Tags         commands
+// @Accept       json
+// @Produce      json
+// @Security     Bearer
+// @Param        timeout             query  string                false  "how long to wait for the device, as Go duration (e.g. 10s); default is default_timeout of the service"
+// @Param        prefer_event_value  query  bool                  false  "answer a measuring function of a service that is both event and request from the last value instead of asking the device"
+// @Param        message             body   model.CommandMessage  true   "the command"
+// @Success      200  {array}   object  "the output values"
+// @Failure      400  {string}  string  "invalid body, token or query parameter (text/plain)"
+// @Failure      408  {string}  string  "the device did not answer within the timeout"
+// @Failure      500  {object}  object  "the command failed; a string, or the error output of the connector"
+// @Router       /commands [POST]
 func commandHandler(config configuration.Config, cmd Command, metrics *metrics.Metrics) http.Handler {
 	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		token, preferEventValue, ok := readRequest(config, writer, request, metrics)
 		if !ok {
 			return
 		}
-		msg := command.CommandMessage{}
+		msg := model.CommandMessage{}
 		err := json.NewDecoder(request.Body).Decode(&msg)
 		if err != nil {
 			respondError(config, writer, request, token, http.StatusBadRequest, err.Error())
@@ -56,6 +73,26 @@ func commandHandler(config configuration.Config, cmd Command, metrics *metrics.M
 	})
 }
 
+// batchHandler runs several commands concurrently.
+//
+// @Summary      run several commands
+// @Description  Runs the commands concurrently and answers when all of them are done, with one result per command at the same position. Equal commands run once. The response is 200 as long as the request is valid; each command has its own status.
+// @Description
+// @Description  With an idempotency key a repeated batch does not run a command again that a previous request with the same key ran or still runs; it gets the stored result, or waits for it. The key belongs to each command, so a repetition may contain fewer or more commands than the first request. Without a key every command runs. See docs/idempotency-key.md in the repository.
+// @Tags         commands
+// @Accept       json
+// @Produce      json
+// @Security     Bearer
+// @Param        timeout                   query   string              false  "how long to wait for each device, as Go duration (e.g. 10s); default is default_timeout of the service"
+// @Param        prefer_event_value        query   bool                false  "answer a measuring function of a service that is both event and request from the last value instead of asking the device"
+// @Param        Idempotency-Key           header  string              false  "key of the batch, 1 to 255 printable ascii characters"
+// @Param        idempotency_key           query   string              false  "the same as the Idempotency-Key header, for clients that cannot set a header; has to equal the header if both are sent"
+// @Param        idempotency_window        query   string              false  "how long the result of a command is kept after it finished, as Go duration; default and maximum are configured (1h each by default). Only read with a key"
+// @Param        idempotency_store_errors  query   bool                false  "false keeps only results with status 200, so that a repetition runs a failed command again, including one that timed out and may have reached the device; default is configured (true by default). Only read with a key"
+// @Param        batch                     body    model.BatchRequest  true   "the commands"
+// @Success      200  {array}   model.BatchResultElement  "one result per command"
+// @Failure      400  {string}  string                    "invalid body, token, key or query parameter (text/plain)"
+// @Router       /commands/batch [POST]
 func batchHandler(config configuration.Config, cmd Command, metrics *metrics.Metrics) http.Handler {
 	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		token, preferEventValue, ok := readRequest(config, writer, request, metrics)
@@ -67,7 +104,7 @@ func batchHandler(config configuration.Config, cmd Command, metrics *metrics.Met
 			respondError(config, writer, request, token, http.StatusBadRequest, err.Error())
 			return
 		}
-		batch := command.BatchRequest{}
+		batch := model.BatchRequest{}
 		err = json.NewDecoder(request.Body).Decode(&batch)
 		if err != nil {
 			respondError(config, writer, request, token, http.StatusBadRequest, err.Error())

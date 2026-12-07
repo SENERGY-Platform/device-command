@@ -17,6 +17,7 @@
 package api
 
 import (
+	"encoding/json"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -95,5 +96,32 @@ func TestReadIdempotencyTakesTheConfiguredStoreErrorsDefault(t *testing.T) {
 	}
 	if got.StoreErrors {
 		t.Error("errors stored against the configured default")
+	}
+}
+
+func TestDocAnswersTheOpenAPIDocumentWithoutHost(t *testing.T) {
+	request := httptest.NewRequest("GET", "/doc", nil)
+	recorder := httptest.NewRecorder()
+
+	docHandler(recorder, request)
+
+	if recorder.Code != 200 {
+		t.Fatal(recorder.Code, recorder.Body.String())
+	}
+	doc := struct {
+		Host  *string                   `json:"host"`
+		Paths map[string]map[string]any `json:"paths"`
+	}{}
+	err := json.Unmarshal(recorder.Body.Bytes(), &doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if doc.Host != nil {
+		t.Error("host still set:", *doc.Host)
+	}
+	for _, path := range []string{"/commands", "/commands/batch"} {
+		if _, ok := doc.Paths[path]["post"]; !ok {
+			t.Error("missing", path)
+		}
 	}
 }

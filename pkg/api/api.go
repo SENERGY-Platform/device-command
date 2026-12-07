@@ -63,6 +63,7 @@ func NewHandler(config configuration.Config, cmd Command, metrics *metrics.Metri
 		writer.WriteHeader(http.StatusOK)
 	})
 	mux.Handle("GET /metrics", metrics)
+	mux.HandleFunc("GET /doc", docHandler)
 	mux.Handle("POST /commands", commandHandler(config, cmd, metrics))
 	mux.Handle("POST /commands/batch", batchHandler(config, cmd, metrics))
 

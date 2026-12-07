@@ -5,6 +5,9 @@ WORKDIR /go/src/app
 
 ENV GO111MODULE=on
 
+# regenerates the committed OpenAPI files in docs/, so the image never serves an outdated spec
+RUN go generate ./...
+
 RUN CGO_ENABLED=0 GOOS=linux go build -o app
 
 RUN git log -1 --oneline > version.txt

@@ -1,0 +1,927 @@
+{
+    "asyncapi": "3.0.0",
+    "info": {
+        "title": "Device-Command",
+        "version": "0.1",
+        "description": "Kafka topics in the cloud and mqtt topics on a gateway of device-command. Topic names are the defaults of config.json; the environment variable that changes one is named in its channel. {placeholders} in addresses are channel parameters."
+    },
+    "servers": {
+        "gateway-mqtt": {
+            "host": "mqtt:1883",
+            "description": "MGW_MQTT_BROKER; the broker of a gateway with COM_IMPL mgw, shared with the device connectors and other clients. The host is an example, config.json leaves it empty.",
+            "protocol": "mqtt"
+        },
+        "kafka": {
+            "host": "kafka:9092",
+            "description": "KAFKA_URL; the cloud, with COM_IMPL cloud. The host is an example, config.json leaves it empty.",
+            "protocol": "kafka"
+        }
+    },
+    "channels": {
+        "aspects": {
+            "address": "aspects",
+            "messages": {
+                "CacheInvalidation": {
+                    "payload": {
+                        "$ref": "#/components/schemas/InvalidatorCommand"
+                    },
+                    "name": "CacheInvalidation",
+                    "title": "CacheInvalidation"
+                }
+            },
+            "description": "CACHE_INVALIDATION_ALL_KAFKA_TOPICS; any message, whatever its content, clears the whole cache of the device repository in every instance.",
+            "servers": [
+                {
+                    "$ref": "#/servers/kafka"
+                }
+            ]
+        },
+        "characteristics": {
+            "address": "characteristics",
+            "messages": {
+                "CacheInvalidation": {
+                    "payload": {
+                        "$ref": "#/components/schemas/InvalidatorCommand"
+                    },
+                    "name": "CacheInvalidation",
+                    "title": "CacheInvalidation"
+                }
+            },
+            "description": "CACHE_INVALIDATION_ALL_KAFKA_TOPICS; any message, whatever its content, clears the whole cache of the device repository in every instance.",
+            "servers": [
+                {
+                    "$ref": "#/servers/kafka"
+                }
+            ]
+        },
+        "commandError": {
+            "address": "device-command-errors{topicSuffix}",
+            "messages": {
+                "ProtocolMsg": {
+                    "payload": {
+                        "$ref": "#/components/schemas/MessagesProtocolMsg"
+                    },
+                    "name": "ProtocolMsg",
+                    "title": "ProtocolMsg"
+                }
+            },
+            "parameters": {
+                "topicSuffix": {
+                    "description": "TOPIC_SUFFIX_FOR_SCALING, empty by default; the deployment sets the pod name, so that every instance reads only the replies to its own commands"
+                }
+            },
+            "description": "ERROR_TOPIC with TOPIC_SUFFIX_FOR_SCALING appended; commands a connector could not execute, read in the consumer group KAFKA_CONSUMER_GROUP. response.output carries the error. Not read if ERROR_TOPIC is an http(s) url.",
+            "servers": [
+                {
+                    "$ref": "#/servers/kafka"
+                }
+            ]
+        },
+        "commandResponse": {
+            "address": "device-command-response{topicSuffix}",
+            "messages": {
+                "ProtocolMsg": {
+                    "payload": {
+                        "$ref": "#/components/schemas/MessagesProtocolMsg"
+                    },
+                    "name": "ProtocolMsg",
+                    "title": "ProtocolMsg"
+                }
+            },
+            "parameters": {
+                "topicSuffix": {
+                    "description": "TOPIC_SUFFIX_FOR_SCALING, empty by default; the deployment sets the pod name, so that every instance reads only the replies to its own commands"
+                }
+            },
+            "description": "RESPONSE_TOPIC with TOPIC_SUFFIX_FOR_SCALING appended; answers of the connectors, read in the consumer group KAFKA_CONSUMER_GROUP. Only task_info.task_id and response.output are read; a message older than one hour is skipped.",
+            "servers": [
+                {
+                    "$ref": "#/servers/kafka"
+                }
+            ]
+        },
+        "concepts": {
+            "address": "concepts",
+            "messages": {
+                "CacheInvalidation": {
+                    "payload": {
+                        "$ref": "#/components/schemas/InvalidatorCommand"
+                    },
+                    "name": "CacheInvalidation",
+                    "title": "CacheInvalidation"
+                }
+            },
+            "description": "CACHE_INVALIDATION_ALL_KAFKA_TOPICS; any message, whatever its content, clears the whole cache of the device repository in every instance.",
+            "servers": [
+                {
+                    "$ref": "#/servers/kafka"
+                }
+            ]
+        },
+        "deviceGroups": {
+            "address": "device-groups",
+            "messages": {
+                "DeviceGroupCommand": {
+                    "payload": {
+                        "$ref": "#/components/schemas/InvalidatorCommand"
+                    },
+                    "name": "DeviceGroupCommand",
+                    "title": "DeviceGroupCommand"
+                }
+            },
+            "description": "DEVICE_GROUP_KAFKA_TOPIC; a message with an id clears the cached responses of the device repository that involve the device group of that id, in every instance.",
+            "servers": [
+                {
+                    "$ref": "#/servers/kafka"
+                }
+            ]
+        },
+        "deviceTypes": {
+            "address": "device-types",
+            "messages": {
+                "CacheInvalidation": {
+                    "payload": {
+                        "$ref": "#/components/schemas/InvalidatorCommand"
+                    },
+                    "name": "CacheInvalidation",
+                    "title": "CacheInvalidation"
+                }
+            },
+            "description": "CACHE_INVALIDATION_ALL_KAFKA_TOPICS; any message, whatever its content, clears the whole cache of the device repository in every instance.",
+            "servers": [
+                {
+                    "$ref": "#/servers/kafka"
+                }
+            ]
+        },
+        "devices": {
+            "address": "devices",
+            "messages": {
+                "DeviceCommand": {
+                    "payload": {
+                        "$ref": "#/components/schemas/InvalidatorCommand"
+                    },
+                    "name": "DeviceCommand",
+                    "title": "DeviceCommand"
+                }
+            },
+            "description": "DEVICE_KAFKA_TOPIC; a message with an id clears the cached responses of the device repository that involve the device of that id, such as the device itself and lists of devices, in every instance.",
+            "servers": [
+                {
+                    "$ref": "#/servers/kafka"
+                }
+            ]
+        },
+        "functions": {
+            "address": "functions",
+            "messages": {
+                "CacheInvalidation": {
+                    "payload": {
+                        "$ref": "#/components/schemas/InvalidatorCommand"
+                    },
+                    "name": "CacheInvalidation",
+                    "title": "CacheInvalidation"
+                }
+            },
+            "description": "CACHE_INVALIDATION_ALL_KAFKA_TOPICS; any message, whatever its content, clears the whole cache of the device repository in every instance.",
+            "servers": [
+                {
+                    "$ref": "#/servers/kafka"
+                }
+            ]
+        },
+        "localCommand": {
+            "address": "command/{localDeviceId}/{localServiceId}",
+            "messages": {
+                "MqttCommand": {
+                    "payload": {
+                        "$ref": "#/components/schemas/TransportMqttCommand"
+                    },
+                    "name": "MqttCommand",
+                    "title": "MqttCommand"
+                }
+            },
+            "parameters": {
+                "localDeviceId": {
+                    "description": "local id of the device"
+                },
+                "localServiceId": {
+                    "description": "local id of the service"
+                }
+            },
+            "description": "Device commands to the device connectors of a gateway, QoS 2. command_id is MGW_CORRELATION_ID_PREFIX followed by the task id; data is the segment MGW_PROTOCOL_SEGMENT of the marshalled input.",
+            "servers": [
+                {
+                    "$ref": "#/servers/gateway-mqtt"
+                }
+            ]
+        },
+        "localError": {
+            "address": "error/command/{commandId}",
+            "messages": {
+                "LocalError": {
+                    "payload": {
+                        "type": [
+                            "null",
+                            "string"
+                        ]
+                    },
+                    "name": "LocalError",
+                    "title": "LocalError"
+                }
+            },
+            "parameters": {
+                "commandId": {
+                    "description": "command_id of the command"
+                }
+            },
+            "description": "A command a device connector could not execute, subscribed as error/command/# with QoS 2; the payload is the error text. An error whose command id lacks MGW_CORRELATION_ID_PREFIX is ignored.",
+            "servers": [
+                {
+                    "$ref": "#/servers/gateway-mqtt"
+                }
+            ]
+        },
+        "localResponse": {
+            "address": "response/{localDeviceId}/{localServiceId}",
+            "messages": {
+                "MqttCommand": {
+                    "payload": {
+                        "$ref": "#/components/schemas/TransportMqttCommand"
+                    },
+                    "name": "MqttCommand",
+                    "title": "MqttCommand"
+                }
+            },
+            "parameters": {
+                "localDeviceId": {
+                    "description": "local id of the device"
+                },
+                "localServiceId": {
+                    "description": "local id of the service"
+                }
+            },
+            "description": "Answers of the device connectors, subscribed as response/# with QoS 2. An answer whose command_id lacks MGW_CORRELATION_ID_PREFIX belongs to another client of the broker, such as the automation-engine, and is ignored.",
+            "servers": [
+                {
+                    "$ref": "#/servers/gateway-mqtt"
+                }
+            ]
+        },
+        "protocolCommand": {
+            "address": "{protocolHandler}",
+            "messages": {
+                "ProtocolMsg": {
+                    "payload": {
+                        "$ref": "#/components/schemas/MessagesProtocolMsg"
+                    },
+                    "name": "ProtocolMsg",
+                    "title": "ProtocolMsg"
+                }
+            },
+            "parameters": {
+                "protocolHandler": {
+                    "description": "handler of the protocol of the device, e.g. connector"
+                }
+            },
+            "description": "Device commands to the connector of the protocol of the device. The topic is the handler of the protocol; a handler that is an http(s) url gets the message as POST instead. The key is the device id. metadata.response_to and metadata.error_to name the reply topics, METADATA_RESPONSE_TO and METADATA_ERROR_TO with TOPIC_SUFFIX_FOR_SCALING appended. The automation-engine sends the same message to the same connectors.",
+            "servers": [
+                {
+                    "$ref": "#/servers/kafka"
+                }
+            ]
+        },
+        "protocols": {
+            "address": "protocols",
+            "messages": {
+                "CacheInvalidation": {
+                    "payload": {
+                        "$ref": "#/components/schemas/InvalidatorCommand"
+                    },
+                    "name": "CacheInvalidation",
+                    "title": "CacheInvalidation"
+                }
+            },
+            "description": "CACHE_INVALIDATION_ALL_KAFKA_TOPICS; any message, whatever its content, clears the whole cache of the device repository in every instance.",
+            "servers": [
+                {
+                    "$ref": "#/servers/kafka"
+                }
+            ]
+        }
+    },
+    "operations": {
+        "receiveAspects": {
+            "action": "receive",
+            "channel": {
+                "$ref": "#/channels/aspects"
+            },
+            "messages": [
+                {
+                    "$ref": "#/channels/aspects/messages/CacheInvalidation"
+                }
+            ],
+            "summary": "clear the cache"
+        },
+        "receiveCharacteristics": {
+            "action": "receive",
+            "channel": {
+                "$ref": "#/channels/characteristics"
+            },
+            "messages": [
+                {
+                    "$ref": "#/channels/characteristics/messages/CacheInvalidation"
+                }
+            ],
+            "summary": "clear the cache"
+        },
+        "receiveCommandError": {
+            "action": "receive",
+            "channel": {
+                "$ref": "#/channels/commandError"
+            },
+            "messages": [
+                {
+                    "$ref": "#/channels/commandError/messages/ProtocolMsg"
+                }
+            ],
+            "summary": "fail a device command"
+        },
+        "receiveCommandResponse": {
+            "action": "receive",
+            "channel": {
+                "$ref": "#/channels/commandResponse"
+            },
+            "messages": [
+                {
+                    "$ref": "#/channels/commandResponse/messages/ProtocolMsg"
+                }
+            ],
+            "summary": "complete a device command"
+        },
+        "receiveConcepts": {
+            "action": "receive",
+            "channel": {
+                "$ref": "#/channels/concepts"
+            },
+            "messages": [
+                {
+                    "$ref": "#/channels/concepts/messages/CacheInvalidation"
+                }
+            ],
+            "summary": "clear the cache"
+        },
+        "receiveDeviceGroups": {
+            "action": "receive",
+            "channel": {
+                "$ref": "#/channels/deviceGroups"
+            },
+            "messages": [
+                {
+                    "$ref": "#/channels/deviceGroups/messages/DeviceGroupCommand"
+                }
+            ],
+            "summary": "clear cached responses of the device group"
+        },
+        "receiveDeviceTypes": {
+            "action": "receive",
+            "channel": {
+                "$ref": "#/channels/deviceTypes"
+            },
+            "messages": [
+                {
+                    "$ref": "#/channels/deviceTypes/messages/CacheInvalidation"
+                }
+            ],
+            "summary": "clear the cache"
+        },
+        "receiveDevices": {
+            "action": "receive",
+            "channel": {
+                "$ref": "#/channels/devices"
+            },
+            "messages": [
+                {
+                    "$ref": "#/channels/devices/messages/DeviceCommand"
+                }
+            ],
+            "summary": "clear cached responses of the device"
+        },
+        "receiveFunctions": {
+            "action": "receive",
+            "channel": {
+                "$ref": "#/channels/functions"
+            },
+            "messages": [
+                {
+                    "$ref": "#/channels/functions/messages/CacheInvalidation"
+                }
+            ],
+            "summary": "clear the cache"
+        },
+        "receiveLocalError": {
+            "action": "receive",
+            "channel": {
+                "$ref": "#/channels/localError"
+            },
+            "messages": [
+                {
+                    "$ref": "#/channels/localError/messages/LocalError"
+                }
+            ],
+            "summary": "fail a device command"
+        },
+        "receiveLocalResponse": {
+            "action": "receive",
+            "channel": {
+                "$ref": "#/channels/localResponse"
+            },
+            "messages": [
+                {
+                    "$ref": "#/channels/localResponse/messages/MqttCommand"
+                }
+            ],
+            "summary": "complete a device command"
+        },
+        "receiveProtocols": {
+            "action": "receive",
+            "channel": {
+                "$ref": "#/channels/protocols"
+            },
+            "messages": [
+                {
+                    "$ref": "#/channels/protocols/messages/CacheInvalidation"
+                }
+            ],
+            "summary": "clear the cache"
+        },
+        "sendLocalCommand": {
+            "action": "send",
+            "channel": {
+                "$ref": "#/channels/localCommand"
+            },
+            "messages": [
+                {
+                    "$ref": "#/channels/localCommand/messages/MqttCommand"
+                }
+            ],
+            "summary": "send a device command"
+        },
+        "sendProtocolCommand": {
+            "action": "send",
+            "channel": {
+                "$ref": "#/channels/protocolCommand"
+            },
+            "messages": [
+                {
+                    "$ref": "#/channels/protocolCommand/messages/ProtocolMsg"
+                }
+            ],
+            "summary": "send a device command"
+        }
+    },
+    "components": {
+        "schemas": {
+            "InvalidatorCommand": {
+                "properties": {
+                    "command": {
+                        "type": "string"
+                    },
+                    "id": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "MessagesMetadata": {
+                "properties": {
+                    "content_variable_hints": {
+                        "items": {
+                            "type": "string"
+                        },
+                        "type": "array"
+                    },
+                    "device": {
+                        "$ref": "#/components/schemas/ModelsDevice"
+                    },
+                    "error_to": {
+                        "type": "string"
+                    },
+                    "input_characteristic": {
+                        "type": "string"
+                    },
+                    "output_aspect_node": {
+                        "$ref": "#/components/schemas/ModelsAspectNode"
+                    },
+                    "output_aspect_nodes": {
+                        "items": {
+                            "$ref": "#/components/schemas/ModelsAspectNode"
+                        },
+                        "type": "array"
+                    },
+                    "output_characteristic": {
+                        "type": "string"
+                    },
+                    "output_function_id": {
+                        "type": "string"
+                    },
+                    "output_path": {
+                        "type": "string"
+                    },
+                    "protocol": {
+                        "$ref": "#/components/schemas/ModelsProtocol"
+                    },
+                    "response_to": {
+                        "type": "string"
+                    },
+                    "service": {
+                        "$ref": "#/components/schemas/ModelsService"
+                    },
+                    "version": {
+                        "type": "integer"
+                    }
+                },
+                "type": "object"
+            },
+            "MessagesProtocolMsg": {
+                "properties": {
+                    "metadata": {
+                        "$ref": "#/components/schemas/MessagesMetadata"
+                    },
+                    "request": {
+                        "$ref": "#/components/schemas/MessagesProtocolRequest"
+                    },
+                    "response": {
+                        "$ref": "#/components/schemas/MessagesProtocolResponse"
+                    },
+                    "task_info": {
+                        "$ref": "#/components/schemas/MessagesTaskInfo"
+                    },
+                    "trace": {
+                        "items": {
+                            "$ref": "#/components/schemas/MessagesTrace"
+                        },
+                        "type": "array"
+                    }
+                },
+                "type": "object"
+            },
+            "MessagesProtocolRequest": {
+                "properties": {
+                    "input": {
+                        "additionalProperties": {
+                            "type": "string"
+                        },
+                        "type": [
+                            "object",
+                            "null"
+                        ]
+                    }
+                },
+                "type": "object"
+            },
+            "MessagesProtocolResponse": {
+                "properties": {
+                    "output": {
+                        "additionalProperties": {
+                            "type": "string"
+                        },
+                        "type": [
+                            "object",
+                            "null"
+                        ]
+                    }
+                },
+                "type": "object"
+            },
+            "MessagesTaskInfo": {
+                "properties": {
+                    "business_key": {
+                        "type": "string"
+                    },
+                    "completion_strategy": {
+                        "type": "string"
+                    },
+                    "process_definition_id": {
+                        "type": "string"
+                    },
+                    "process_instance_id": {
+                        "type": "string"
+                    },
+                    "task_id": {
+                        "type": "string"
+                    },
+                    "tenant_id": {
+                        "type": "string"
+                    },
+                    "time": {
+                        "type": "string"
+                    },
+                    "worker_id": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "MessagesTrace": {
+                "properties": {
+                    "location": {
+                        "type": "string"
+                    },
+                    "time_unit": {
+                        "type": "string"
+                    },
+                    "timestamp": {
+                        "type": "integer"
+                    }
+                },
+                "type": "object"
+            },
+            "ModelsAspectNode": {
+                "properties": {
+                    "ancestor_ids": {
+                        "items": {
+                            "type": "string"
+                        },
+                        "type": [
+                            "array",
+                            "null"
+                        ]
+                    },
+                    "aspect_class_id": {
+                        "type": "string"
+                    },
+                    "child_ids": {
+                        "items": {
+                            "type": "string"
+                        },
+                        "type": [
+                            "array",
+                            "null"
+                        ]
+                    },
+                    "descendent_ids": {
+                        "items": {
+                            "type": "string"
+                        },
+                        "type": [
+                            "array",
+                            "null"
+                        ]
+                    },
+                    "id": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "parent_id": {
+                        "type": "string"
+                    },
+                    "root_id": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "ModelsAttribute": {
+                "properties": {
+                    "key": {
+                        "type": "string"
+                    },
+                    "origin": {
+                        "type": "string"
+                    },
+                    "valid_from": {
+                        "format": "date-time",
+                        "type": [
+                            "null",
+                            "string"
+                        ]
+                    },
+                    "valid_until": {
+                        "format": "date-time",
+                        "type": [
+                            "null",
+                            "string"
+                        ]
+                    },
+                    "value": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "ModelsContent": {
+                "properties": {
+                    "content_variable": {
+                        "$ref": "#/components/schemas/ModelsContentVariable"
+                    },
+                    "id": {
+                        "type": "string"
+                    },
+                    "protocol_segment_id": {
+                        "type": "string"
+                    },
+                    "serialization": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "ModelsContentVariable": {
+                "properties": {
+                    "aspect_id": {
+                        "type": "string"
+                    },
+                    "aspect_ids": {
+                        "items": {
+                            "type": "string"
+                        },
+                        "type": "array"
+                    },
+                    "characteristic_id": {
+                        "type": "string"
+                    },
+                    "function_id": {
+                        "type": "string"
+                    },
+                    "id": {
+                        "type": "string"
+                    },
+                    "is_void": {
+                        "type": "boolean"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "omit_empty": {
+                        "type": "boolean"
+                    },
+                    "serialization_options": {
+                        "items": {
+                            "type": "string"
+                        },
+                        "type": [
+                            "array",
+                            "null"
+                        ]
+                    },
+                    "sub_content_variables": {
+                        "items": {
+                            "$ref": "#/components/schemas/ModelsContentVariable"
+                        },
+                        "type": [
+                            "array",
+                            "null"
+                        ]
+                    },
+                    "type": {
+                        "type": "string"
+                    },
+                    "unit_reference": {
+                        "type": "string"
+                    },
+                    "value": {}
+                },
+                "type": "object"
+            },
+            "ModelsDevice": {
+                "properties": {
+                    "attributes": {
+                        "items": {
+                            "$ref": "#/components/schemas/ModelsAttribute"
+                        },
+                        "type": [
+                            "array",
+                            "null"
+                        ]
+                    },
+                    "device_type_id": {
+                        "type": "string"
+                    },
+                    "id": {
+                        "type": "string"
+                    },
+                    "local_id": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "owner_id": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "ModelsProtocol": {
+                "properties": {
+                    "constraints": {
+                        "items": {
+                            "type": "string"
+                        },
+                        "type": [
+                            "array",
+                            "null"
+                        ]
+                    },
+                    "handler": {
+                        "type": "string"
+                    },
+                    "id": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "protocol_segments": {
+                        "items": {
+                            "$ref": "#/components/schemas/ModelsProtocolSegment"
+                        },
+                        "type": [
+                            "array",
+                            "null"
+                        ]
+                    }
+                },
+                "type": "object"
+            },
+            "ModelsProtocolSegment": {
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "ModelsService": {
+                "properties": {
+                    "attributes": {
+                        "items": {
+                            "$ref": "#/components/schemas/ModelsAttribute"
+                        },
+                        "type": [
+                            "array",
+                            "null"
+                        ]
+                    },
+                    "description": {
+                        "type": "string"
+                    },
+                    "id": {
+                        "type": "string"
+                    },
+                    "inputs": {
+                        "items": {
+                            "$ref": "#/components/schemas/ModelsContent"
+                        },
+                        "type": [
+                            "array",
+                            "null"
+                        ]
+                    },
+                    "interaction": {
+                        "type": "string"
+                    },
+                    "local_id": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "outputs": {
+                        "items": {
+                            "$ref": "#/components/schemas/ModelsContent"
+                        },
+                        "type": [
+                            "array",
+                            "null"
+                        ]
+                    },
+                    "protocol_id": {
+                        "type": "string"
+                    },
+                    "service_group_key": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "TransportMqttCommand": {
+                "properties": {
+                    "command_id": {
+                        "type": "string"
+                    },
+                    "data": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            }
+        }
+    }
+}

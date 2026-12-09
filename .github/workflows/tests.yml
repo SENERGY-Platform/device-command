@@ -20,10 +20,11 @@ jobs:
       - name: Build
         run: go build -v ./...
 
-      # the generated OpenAPI files in docs/ are committed so the spec is readable without a
-      # build; a diff here means a handler or a model type changed and the spec was not
-      # regenerated. git diff does not see new files, hence the check for untracked ones.
-      - name: OpenAPI
+      # the generated OpenAPI and AsyncAPI files in docs/ are committed so the specs are readable
+      # without a build; a diff here means a handler, a message type or a topic in config.json
+      # changed and the spec was not regenerated. git diff does not see new files, hence the
+      # check for untracked ones.
+      - name: Generated API docs
         run: |
           go generate ./...
           git diff --exit-code -- docs/

@@ -2,6 +2,7 @@
     "debug":true,
     "log_level": "info",
     "otel_endpoint": "",
+    "api_docs_provider_base_url": "",
     "server_port":"8080",
 
     "cache_expiration": "60s",

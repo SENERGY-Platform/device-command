@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/SENERGY-Platform/device-command/pkg/api"
+	"github.com/SENERGY-Platform/device-command/pkg/apidocs"
 	"github.com/SENERGY-Platform/device-command/pkg/command"
 	"github.com/SENERGY-Platform/device-command/pkg/configuration"
 	"github.com/SENERGY-Platform/device-command/pkg/devicerepo"
@@ -66,5 +67,11 @@ func Start(ctx context.Context, config configuration.Config) error {
 		Metrics:     metrics,
 		Idempotency: command.NewMemoryIdempotencyStore(ctx, time.Minute),
 	})
-	return api.Start(ctx, config, cmd, metrics)
+	err = api.Start(ctx, config, cmd, metrics)
+	if err != nil {
+		return err
+	}
+	//in the background: a slow provider must not delay the start
+	go apidocs.Publish(ctx, config)
+	return nil
 }

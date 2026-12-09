@@ -101,6 +101,9 @@ type Config struct {
 	//collector of the traces; empty selects the default of gin-middleware/otelx, "off" disables tracing
 	OtelEndpoint string `json:"otel_endpoint"`
 
+	//api-docs-provider, which gets docs/asyncapi.json on start; empty or "-" skips the upload, as on a gateway
+	ApiDocsProviderBaseUrl string `json:"api_docs_provider_base_url"`
+
 	LogLevel string       `json:"log_level"`
 	logger   *slog.Logger `json:"-"`
 }

@@ -38,8 +38,14 @@ func main() {
 		log.Fatal(err)
 	}
 
-	config.GetLogger().Info("wait for cluster routing")
-	time.Sleep(10 * time.Second)
+	if config.WaitForClusterRouting != "" && config.WaitForClusterRouting != "-" {
+		delay, err := time.ParseDuration(config.WaitForClusterRouting)
+		if err != nil {
+			log.Fatal("ERROR: invalid wait_for_cluster_routing ", err)
+		}
+		config.GetLogger().Info("wait for cluster routing", "delay", delay.String())
+		time.Sleep(delay)
+	}
 
 	ctx, cancel := context.WithCancel(context.Background())
 

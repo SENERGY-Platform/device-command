@@ -110,6 +110,10 @@ type Config struct {
 	//api-docs-provider, which gets docs/asyncapi.json on start; empty or "-" skips the upload, as on a gateway
 	ApiDocsProviderBaseUrl string `json:"api_docs_provider_base_url"`
 
+	//WaitForClusterRouting is waited before the service starts, so that cluster routing and DNS can settle;
+	//a duration string like "5s". Empty or "-" starts at once.
+	WaitForClusterRouting string `json:"wait_for_cluster_routing"`
+
 	LogLevel string       `json:"log_level"`
 	logger   *slog.Logger `json:"-"`
 }

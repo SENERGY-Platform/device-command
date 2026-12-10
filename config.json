@@ -1,4 +1,5 @@
 {
+    "wait_for_cluster_routing": "",
     "debug":true,
     "log_level": "info",
     "otel_endpoint": "",

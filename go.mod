@@ -3,11 +3,11 @@ module github.com/SENERGY-Platform/device-command
 go 1.27
 
 require (
-	github.com/SENERGY-Platform/converter v0.0.19
-	github.com/SENERGY-Platform/device-repository/v3 v3.15.2
+	github.com/SENERGY-Platform/converter v0.0.33
+	github.com/SENERGY-Platform/device-repository/v3 v3.17.2
 	github.com/SENERGY-Platform/gin-middleware v0.14.5
 	github.com/SENERGY-Platform/go-service-base/struct-logger v0.8.2
-	github.com/SENERGY-Platform/marshaller v0.4.3
+	github.com/SENERGY-Platform/marshaller v0.4.4
 	github.com/SENERGY-Platform/mgw-cloud-proxy/cert-manager/lib v0.0.4
 	github.com/SENERGY-Platform/models/go v0.0.0-20261210081758-236b35840102
 	github.com/SENERGY-Platform/service-commons v0.0.0-20261201094949-965e4db3037c
@@ -19,9 +19,9 @@ require (
 	github.com/swaggest/go-asyncapi v0.9.0
 	github.com/swaggo/swag v1.16.6
 	github.com/testcontainers/testcontainers-go v0.45.0
-	go.opentelemetry.io/otel v1.47.0
-	go.opentelemetry.io/otel/sdk v1.47.0
-	go.opentelemetry.io/otel/trace v1.47.0
+	go.opentelemetry.io/otel v1.48.0
+	go.opentelemetry.io/otel/sdk v1.48.0
+	go.opentelemetry.io/otel/trace v1.48.0
 )
 
 require (
@@ -34,7 +34,7 @@ require (
 	github.com/SENERGY-Platform/developer-notifications v0.0.10 // indirect
 	github.com/SENERGY-Platform/go-env-loader v0.5.4 // indirect
 	github.com/SENERGY-Platform/go-service-base/config-hdl v1.2.0 // indirect
-	github.com/SENERGY-Platform/permissions-v2 v1.2.1 // indirect
+	github.com/SENERGY-Platform/permissions-v2 v1.2.2 // indirect
 	github.com/beorn7/perks v1.0.1 // indirect
 	github.com/bytedance/gopkg v0.1.4 // indirect
 	github.com/bytedance/sonic v1.15.5 // indirect
@@ -138,8 +138,8 @@ require (
 	go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp v0.72.0 // indirect
 	go.opentelemetry.io/otel/exporters/otlp/otlptrace v1.47.0 // indirect
 	go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc v1.47.0 // indirect
-	go.opentelemetry.io/otel/log v1.47.0 // indirect
-	go.opentelemetry.io/otel/metric v1.47.0 // indirect
+	go.opentelemetry.io/otel/log v1.48.0 // indirect
+	go.opentelemetry.io/otel/metric v1.48.0 // indirect
 	go.opentelemetry.io/proto/otlp v1.11.1 // indirect
 	go.yaml.in/yaml/v3 v3.0.6 // indirect
 	golang.org/x/arch v0.33.0 // indirect

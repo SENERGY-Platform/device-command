@@ -84,7 +84,6 @@ func equalStrings(a []string, b []string) bool {
 }
 
 func TestGetFilteredServices(t *testing.T) {
-	cmd := &Command{}
 	services := []model.Service{
 		testService("s_outside_air", "outside_air"),
 		testService("s_inside_air", "inside_air"),
@@ -93,7 +92,7 @@ func TestGetFilteredServices(t *testing.T) {
 	}
 
 	t.Run("selects every service serving the function if no aspect is asked for", func(t *testing.T) {
-		actual := serviceIds(cmd.getFilteredServices(testMeasuringFunctionId, nil, services))
+		actual := serviceIds(filterServices(testMeasuringFunctionId, nil, services))
 		expected := []string{"s_device", "s_inside_air", "s_outside_air", "s_outside_air_and_device"}
 		if !equalStrings(actual, expected) {
 			t.Error(actual)
@@ -101,7 +100,7 @@ func TestGetFilteredServices(t *testing.T) {
 	})
 
 	t.Run("selects the services carrying the asked for aspect", func(t *testing.T) {
-		actual := serviceIds(cmd.getFilteredServices(testMeasuringFunctionId, testNodes("outside_air"), services))
+		actual := serviceIds(filterServices(testMeasuringFunctionId, testNodes("outside_air"), services))
 		expected := []string{"s_outside_air", "s_outside_air_and_device"}
 		if !equalStrings(actual, expected) {
 			t.Error(actual)
@@ -109,7 +108,7 @@ func TestGetFilteredServices(t *testing.T) {
 	})
 
 	t.Run("selects the services carrying a descendant of the asked for aspect", func(t *testing.T) {
-		actual := serviceIds(cmd.getFilteredServices(testMeasuringFunctionId, testNodes("air"), services))
+		actual := serviceIds(filterServices(testMeasuringFunctionId, testNodes("air"), services))
 		expected := []string{"s_inside_air", "s_outside_air", "s_outside_air_and_device"}
 		if !equalStrings(actual, expected) {
 			t.Error(actual)
@@ -117,7 +116,7 @@ func TestGetFilteredServices(t *testing.T) {
 	})
 
 	t.Run("requires one content variable to carry every asked for aspect", func(t *testing.T) {
-		actual := serviceIds(cmd.getFilteredServices(testMeasuringFunctionId, testNodes("outside_air", "device"), services))
+		actual := serviceIds(filterServices(testMeasuringFunctionId, testNodes("outside_air", "device"), services))
 		expected := []string{"s_outside_air_and_device"}
 		if !equalStrings(actual, expected) {
 			t.Error(actual)
@@ -125,14 +124,14 @@ func TestGetFilteredServices(t *testing.T) {
 	})
 
 	t.Run("selects nothing if one of the asked for aspects is unmatched", func(t *testing.T) {
-		actual := serviceIds(cmd.getFilteredServices(testMeasuringFunctionId, testNodes("inside_air", "device"), services))
+		actual := serviceIds(filterServices(testMeasuringFunctionId, testNodes("inside_air", "device"), services))
 		if len(actual) != 0 {
 			t.Error(actual)
 		}
 	})
 
 	t.Run("selects nothing for an aspect no service carries", func(t *testing.T) {
-		actual := serviceIds(cmd.getFilteredServices(testMeasuringFunctionId, []model.AspectNode{{Id: "unknown"}}, services))
+		actual := serviceIds(filterServices(testMeasuringFunctionId, []model.AspectNode{{Id: "unknown"}}, services))
 		if len(actual) != 0 {
 			t.Error(actual)
 		}
@@ -146,14 +145,14 @@ func TestGetFilteredServices(t *testing.T) {
 				SubContentVariables: []model.ContentVariable{{Name: "value", FunctionId: testMeasuringFunctionId, AspectId: "outside_air"}},
 			}}},
 		}
-		actual := serviceIds(cmd.getFilteredServices(testMeasuringFunctionId, testNodes("air"), []model.Service{deprecated}))
+		actual := serviceIds(filterServices(testMeasuringFunctionId, testNodes("air"), []model.Service{deprecated}))
 		if !equalStrings(actual, []string{"s_deprecated"}) {
 			t.Error(actual)
 		}
 	})
 
 	t.Run("reads the inputs for a controlling function", func(t *testing.T) {
-		actual := serviceIds(cmd.getFilteredServices(testControllingFunctionId, testNodes("outside_air"), services))
+		actual := serviceIds(filterServices(testControllingFunctionId, testNodes("outside_air"), services))
 		expected := []string{"s_outside_air", "s_outside_air_and_device"}
 		if !equalStrings(actual, expected) {
 			t.Error(actual)

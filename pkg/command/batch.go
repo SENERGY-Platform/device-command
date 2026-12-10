@@ -37,6 +37,7 @@ func (this *Command) Batch(ctx context.Context, token auth.Token, batch BatchReq
 	if len(batch) == 0 {
 		return []BatchResultElement{}
 	}
+	ctx = ensureRequestId(ctx)
 	batch.SetAspectIds()
 	result := make([]BatchResultElement, len(batch))
 	wg := sync.WaitGroup{}

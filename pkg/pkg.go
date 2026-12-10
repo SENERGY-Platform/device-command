@@ -18,7 +18,9 @@ package pkg
 
 import (
 	"context"
+	"fmt"
 	"github.com/SENERGY-Platform/device-command/pkg/tracing"
+	"sync"
 	"time"
 
 	"github.com/SENERGY-Platform/device-command/pkg/api"
@@ -57,6 +59,22 @@ func Start(ctx context.Context, config configuration.Config) error {
 	if err != nil {
 		return err
 	}
+	var executions command.ExecutionPublisher
+	executionWorkers := &sync.WaitGroup{}
+	if config.AuditCommandsMode() != configuration.AuditCommandsOff {
+		//a nil interface value reports nothing, so the typed nil of a failed start must not be assigned
+		publisher, err := transport.NewTopicPublisher(ctx, config, config.GetExecutionTopic())
+		if err != nil {
+			return fmt.Errorf("unable to prepare execution topic %v: %w", config.GetExecutionTopic(), err)
+		}
+		executions = publisher
+		//the producer ends after the worker has worked off the queue, not with ctx
+		go func() {
+			<-ctx.Done()
+			executionWorkers.Wait()
+			publisher.Close()
+		}()
+	}
 	metrics := metrics.New()
 	cmd := command.New(config, command.Dependencies{
 		DeviceRepo:  repo,
@@ -66,6 +84,9 @@ func Start(ctx context.Context, config configuration.Config) error {
 		Replies:     replies,
 		Metrics:     metrics,
 		Idempotency: command.NewMemoryIdempotencyStore(ctx, time.Minute),
+		Executions:  executions,
+		Context:     ctx,
+		WaitGroup:   executionWorkers,
 	})
 	err = api.Start(ctx, config, cmd, metrics)
 	if err != nil {

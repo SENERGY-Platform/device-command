@@ -53,3 +53,32 @@ func TestParseIdempotencyWindows(t *testing.T) {
 		})
 	}
 }
+
+func TestAuditCommandsMode(t *testing.T) {
+	tests := []struct {
+		name     string
+		config   Config
+		expected string
+	}{
+		{name: "an empty value selects meter-reading", config: Config{}, expected: AuditCommandsMeterReading},
+		{name: "all is taken", config: Config{AuditCommands: "all"}, expected: AuditCommandsAll},
+		{name: "off is taken", config: Config{AuditCommands: "off"}, expected: AuditCommandsOff},
+		{name: "a gateway is always off", config: Config{AuditCommands: "all", ComImpl: "mgw"}, expected: AuditCommandsOff},
+		{name: "an unknown value is off", config: Config{AuditCommands: "some"}, expected: AuditCommandsOff},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if actual := tt.config.AuditCommandsMode(); actual != tt.expected {
+				t.Errorf("expected %q, got %q", tt.expected, actual)
+			}
+		})
+	}
+}
+
+func TestLoadRejectsAnUnknownAuditCommandsValue(t *testing.T) {
+	t.Setenv("AUDIT_COMMANDS", "some")
+	_, err := Load("../../config.json")
+	if err == nil {
+		t.Error("expected an error for audit_commands=some")
+	}
+}

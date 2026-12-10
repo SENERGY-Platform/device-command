@@ -22,6 +22,7 @@ package command
 import (
 	"context"
 	"net/http"
+	"sync"
 
 	"github.com/SENERGY-Platform/device-command/pkg/auth"
 	"github.com/SENERGY-Platform/device-command/pkg/configuration"
@@ -42,6 +43,13 @@ type Dependencies struct {
 	Metrics *metrics.Metrics
 	// Idempotency keeps the results of batch commands sent with an idempotency key.
 	Idempotency IdempotencyStore
+	// Executions receives the executed commands for the audit-log; nil reports none.
+	Executions ExecutionPublisher
+	// Context ends the worker that writes the executions; it works off the queue for a short time.
+	// Without Executions it is not used.
+	Context context.Context
+	// WaitGroup, if set, is counted for the worker until it has worked off the queue.
+	WaitGroup *sync.WaitGroup
 }
 
 type Command struct {
@@ -53,10 +61,13 @@ type Command struct {
 	replies     *Replies
 	metrics     *metrics.Metrics
 	idempotency IdempotencyStore
+	executions  ExecutionPublisher
+	// executionQueue holds the executions for the worker; nil without executions
+	executionQueue chan queuedExecution
 }
 
 func New(config configuration.Config, deps Dependencies) *Command {
-	return &Command{
+	result := &Command{
 		config:      config,
 		repo:        deps.DeviceRepo,
 		marshaller:  deps.Marshaller,
@@ -65,10 +76,24 @@ func New(config configuration.Config, deps Dependencies) *Command {
 		replies:     deps.Replies,
 		metrics:     deps.Metrics,
 		idempotency: deps.Idempotency,
+		executions:  deps.Executions,
 	}
+	if deps.Executions != nil {
+		ctx := deps.Context
+		if ctx == nil {
+			ctx = context.Background()
+		}
+		result.executionQueue = make(chan queuedExecution, executionQueueSize)
+		if deps.WaitGroup != nil {
+			deps.WaitGroup.Add(1)
+		}
+		go result.runExecutionWorker(ctx, deps.WaitGroup)
+	}
+	return result
 }
 
 func (this *Command) Command(ctx context.Context, token auth.Token, cmd CommandMessage, timeout string, preferEventValue bool) (code int, resp interface{}) {
+	ctx = ensureRequestId(ctx)
 	cmd.SetAspectIds()
 	if cmd.DeviceId != "" && cmd.ServiceId != "" {
 		return this.DeviceCommand(ctx, token, cmd.DeviceId, cmd.ServiceId, cmd.FunctionId, cmd.AspectIds, cmd.Input, timeout, preferEventValue, cmd.CharacteristicId)

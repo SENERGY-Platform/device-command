@@ -98,6 +98,12 @@ type Config struct {
 
 	InitTopics bool `json:"init_topics"`
 
+	//which commands are reported to execution_topic for the audit-log: "meter-reading" (default; only
+	//services with the attribute senergy/meter-reading=true), "all" or "off". Always off with com_impl "mgw".
+	AuditCommands string `json:"audit_commands"`
+	//kafka topic of the reported commands; empty selects "device-command-executions"
+	ExecutionTopic string `json:"execution_topic"`
+
 	//collector of the traces; empty selects the default of gin-middleware/otelx, "off" disables tracing
 	OtelEndpoint string `json:"otel_endpoint"`
 
@@ -127,7 +133,49 @@ func Load(location string) (config Config, err error) {
 		return config, err
 	}
 	err = config.parseIdempotencyWindows()
-	return config, err
+	if err != nil {
+		return config, err
+	}
+	if config.AuditCommands != "" && !isAuditCommandsMode(config.AuditCommands) {
+		return config, fmt.Errorf("invalid audit_commands %q, expected %q, %q or %q", config.AuditCommands, AuditCommandsMeterReading, AuditCommandsAll, AuditCommandsOff)
+	}
+	return config, nil
+}
+
+const (
+	AuditCommandsMeterReading = "meter-reading"
+	AuditCommandsAll          = "all"
+	AuditCommandsOff          = "off"
+)
+
+// MeterReadingAttribute marks a service whose commands set a meter reading.
+const MeterReadingAttribute = "senergy/meter-reading"
+
+func isAuditCommandsMode(mode string) bool {
+	return mode == AuditCommandsMeterReading || mode == AuditCommandsAll || mode == AuditCommandsOff
+}
+
+// AuditCommandsMode returns the effective audit_commands: "meter-reading" if unset, and "off" with
+// com_impl "mgw" or for a value that is not known.
+func (this Config) AuditCommandsMode() string {
+	if this.ComImpl == "mgw" {
+		return AuditCommandsOff
+	}
+	switch this.AuditCommands {
+	case "":
+		return AuditCommandsMeterReading
+	case AuditCommandsMeterReading, AuditCommandsAll:
+		return this.AuditCommands
+	}
+	return AuditCommandsOff
+}
+
+// GetExecutionTopic returns execution_topic, "device-command-executions" if unset.
+func (this Config) GetExecutionTopic() string {
+	if this.ExecutionTopic == "" {
+		return "device-command-executions"
+	}
+	return this.ExecutionTopic
 }
 
 // defaultIdempotencyWindow applies to idempotency_window_default and idempotency_window_max if the

@@ -58,6 +58,9 @@
 
     "init_topics": false,
 
+    "audit_commands": "meter-reading",
+    "execution_topic": "device-command-executions",
+
     "device_repo_cache_size_in_mb": 100,
     "kafka_topic_configs":{
         "device-command-response": [
@@ -70,6 +73,12 @@
             {
                 "ConfigName":  "retention.ms",
                 "ConfigValue": "86400000"
+            }
+        ],
+        "device-command-executions": [
+            {
+                "ConfigName":  "retention.ms",
+                "ConfigValue": "2592000000"
             }
         ],
         "connector": [

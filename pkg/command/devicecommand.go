@@ -27,6 +27,7 @@ import (
 	"time"
 
 	"github.com/SENERGY-Platform/device-command/pkg/auth"
+	"github.com/SENERGY-Platform/device-command/pkg/command/execution"
 	"github.com/SENERGY-Platform/device-command/pkg/marshaller"
 	"github.com/SENERGY-Platform/device-command/pkg/messages"
 	marshallermodel "github.com/SENERGY-Platform/marshaller/lib/marshaller/model"
@@ -57,6 +58,7 @@ func (this *Command) deviceCommand(ctx context.Context, token auth.Token, device
 		attribute.StringSlice("aspect_ids", aspectIds))
 	defer func() { tracing.EndWithStatus(span, code, resp) }()
 
+	ctx = ensureRequestId(ctx)
 	timeoutDuration := this.timeoutDuration(timeout)
 
 	device, err := this.repo.GetDevice(ctx, token.Jwt(), deviceId)
@@ -149,6 +151,27 @@ func (this *Command) deviceCommand(ctx context.Context, token auth.Token, device
 	msg.Metadata.SetOutputAspectNodes(outputAspectNodes)
 
 	this.metrics.LogCommandSend(token.GetUserId(), device.Id, service.Id, functionId)
+
+	//the value before the command has to be read before the device can answer with a new one
+	audited := this.auditsExecution(service, function)
+	var previous *execution.Previous
+	if audited {
+		previous = this.previousValue(ctx, token, device, function, aspectNodes)
+	}
+	issued := time.Now()
+	if audited {
+		defer func() {
+			this.publishExecution(token, requestIdFromContext(ctx), issued, taskId, execution.Execution{
+				DeviceId:         device.Id,
+				ServiceId:        service.Id,
+				FunctionId:       functionId,
+				AspectIds:        aspectIds,
+				CharacteristicId: characteristicId,
+				Input:            input,
+				Result:           executionResult(code, resp),
+			}, previous)
+		}()
+	}
 
 	replies := this.replies.expect(taskId)
 	defer this.replies.forget(taskId)

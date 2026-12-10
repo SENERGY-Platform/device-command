@@ -125,3 +125,19 @@ func TestDocAnswersTheOpenAPIDocumentWithoutHost(t *testing.T) {
 		}
 	}
 }
+
+func TestValidRequestId(t *testing.T) {
+	tests := map[string]bool{
+		"":                       false,
+		"3f2c-request":           true,
+		"with space\x7f":         false,
+		"line\nbreak":            false,
+		strings.Repeat("a", 255): true,
+		strings.Repeat("a", 256): false,
+	}
+	for id, expected := range tests {
+		if actual := validRequestId(id); actual != expected {
+			t.Errorf("validRequestId(%q) = %v, expected %v", id, actual, expected)
+		}
+	}
+}

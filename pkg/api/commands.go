@@ -17,6 +17,7 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -29,6 +30,7 @@ import (
 	"github.com/SENERGY-Platform/device-command/pkg/configuration"
 	"github.com/SENERGY-Platform/device-command/pkg/metrics"
 	"github.com/SENERGY-Platform/device-command/pkg/model"
+	"github.com/google/uuid"
 )
 
 // commandHandler runs one command.
@@ -63,7 +65,7 @@ func commandHandler(config configuration.Config, cmd Command, metrics *metrics.M
 			respondError(config, writer, request, token, http.StatusBadRequest, "expect function_id in body")
 			return
 		}
-		code, result := cmd.Command(request.Context(), token, msg, request.URL.Query().Get("timeout"), preferEventValue)
+		code, result := cmd.Command(withRequestId(request), token, msg, request.URL.Query().Get("timeout"), preferEventValue)
 		if code != http.StatusOK {
 			config.GetLogger().Warn("error response", "request-url", request.URL.String(), "user", token.GetUserId(), "response-status-code", code, "response-body", fmt.Sprintf("%#v", result))
 		}
@@ -115,7 +117,7 @@ func batchHandler(config configuration.Config, cmd Command, metrics *metrics.Met
 			respondError(config, writer, request, token, http.StatusBadRequest, err.Error())
 			return
 		}
-		result := cmd.Batch(request.Context(), token, batch, request.URL.Query().Get("timeout"), preferEventValue, idempotency)
+		result := cmd.Batch(withRequestId(request), token, batch, request.URL.Query().Get("timeout"), preferEventValue, idempotency)
 		writer.Header().Set("Content-Type", "application/json; charset=utf-8")
 		json.NewEncoder(writer).Encode(result)
 	})
@@ -198,3 +200,29 @@ func respondError(config configuration.Config, writer http.ResponseWriter, reque
 	config.GetLogger().Warn("error response", "request-url", request.URL.String(), "user", token.GetUserId(), "response-status-code", code, "response-body", message)
 	http.Error(writer, message, code)
 }
+
+// RequestIdHeader names the id of a request that connects the executions reported for it; a valid
+// value of the caller is taken, otherwise a new id is generated for each request.
+const RequestIdHeader = "X-Request-Id"
+
+func withRequestId(request *http.Request) context.Context {
+	id := request.Header.Get(RequestIdHeader)
+	if !validRequestId(id) {
+		id = uuid.NewString()
+	}
+	return command.ContextWithRequestId(request.Context(), id)
+}
+
+func validRequestId(id string) bool {
+	if id == "" || len(id) > maxRequestIdLength {
+		return false
+	}
+	for _, c := range []byte(id) {
+		if c < 0x20 || c > 0x7e {
+			return false
+		}
+	}
+	return true
+}
+
+const maxRequestIdLength = 255
